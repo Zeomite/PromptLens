@@ -5,6 +5,8 @@
   "packageManager": "pnpm@9.15.4",
   "scripts": {
     "dev": "concurrently \"pnpm --filter backend dev\" \"pnpm --filter frontend dev\"",
+    "dev:backend": "pnpm --filter backend dev",
+    "dev:frontend": "pnpm --filter frontend dev",
     "build": "pnpm --filter backend build && pnpm --filter frontend build",
     "lint": "eslint 'backend/**/*.{ts,tsx}' --max-warnings=0 && pnpm --filter frontend lint",
     "format": "prettier --write '**/*.{ts,tsx,json,md}'",
