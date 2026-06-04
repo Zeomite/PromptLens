@@ -1,0 +1,42 @@
+{
+  "name": "Support Classifier Prompt Improver Sample",
+  "description": "Use this to test Prompt Improver correctness plus token compression. Create one test set with these cases, then paste the base prompt into Improve Prompt.",
+  "base_prompt": {
+    "system_prompt": "You are a careful support triage assistant for a SaaS company. Read the user's message and classify it into exactly one category. Valid categories are: billing, bug, feature_request, account_access, or general. Return only compact JSON with keys category and priority. Priority must be low, medium, or high. Use high only when the user cannot work, money is at risk, or access is blocked. Do not include markdown, explanations, or extra keys.",
+    "user_prompt_template": "Classify this support message:\n\n{{input}}"
+  },
+  "test_cases": [
+    {
+      "input": "I was charged twice for my annual plan and need this fixed today.",
+      "expected_output": "{\"category\":\"billing\",\"priority\":\"high\"}"
+    },
+    {
+      "input": "The export button crashes every time I try to download last month's report.",
+      "expected_output": "{\"category\":\"bug\",\"priority\":\"medium\"}"
+    },
+    {
+      "input": "Can you add a dark mode option for the analytics dashboard?",
+      "expected_output": "{\"category\":\"feature_request\",\"priority\":\"low\"}"
+    },
+    {
+      "input": "I forgot my password and the reset email never arrives, so I cannot log in.",
+      "expected_output": "{\"category\":\"account_access\",\"priority\":\"high\"}"
+    },
+    {
+      "input": "Where can I find documentation for setting up webhooks?",
+      "expected_output": "{\"category\":\"general\",\"priority\":\"low\"}"
+    },
+    {
+      "input": "Our whole team is locked out after SSO stopped working.",
+      "expected_output": "{\"category\":\"account_access\",\"priority\":\"high\"}"
+    },
+    {
+      "input": "The invoice page says payment failed, but my bank shows the payment went through.",
+      "expected_output": "{\"category\":\"billing\",\"priority\":\"high\"}"
+    },
+    {
+      "input": "It would be useful if reports could be scheduled every Monday morning.",
+      "expected_output": "{\"category\":\"feature_request\",\"priority\":\"low\"}"
+    }
+  ]
+}
