@@ -26,6 +26,7 @@ export async function apiFetch<T>(
   }
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
+    credentials: "include",
     headers,
     body,
   });
@@ -34,9 +35,13 @@ export async function apiFetch<T>(
   const parsed = text ? safeParse(text) : null;
   if (!res.ok) {
     let msg = `Request failed: ${res.status}`;
-    if (parsed && typeof parsed === "object" && "error" in (parsed as object)) {
+    if (parsed && typeof parsed === "object" && "error" in parsed) {
       const err = (parsed as { error?: unknown }).error;
-      if (err) msg = String(err);
+      if (typeof err === "string" && err) {
+        msg = err;
+      } else if (err instanceof Error) {
+        msg = err.message;
+      }
     } else if (typeof parsed === "string" && parsed) {
       msg = parsed;
     }

@@ -2,6 +2,7 @@ import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import sensible from '@fastify/sensible'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { authRoutes } from './routes/auth.js'
 import { evalRoutes } from './routes/evals.js'
 import { improvePromptRoutes } from './routes/improve-prompt.js'
 import { promptRoutes } from './routes/prompts.js'
@@ -14,7 +15,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     logger: true,
   })
 
-  await app.register(cors, { origin: true })
+  await app.register(cors, {
+    origin: true,
+    credentials: true,
+  })
   await app.register(helmet)
   await app.register(sensible)
 
@@ -22,6 +26,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     return { status: 'ok', timestamp: new Date().toISOString() }
   })
 
+  await app.register(authRoutes)
   await app.register(promptRoutes)
   await app.register(versionRoutes)
   await app.register(testSetRoutes)

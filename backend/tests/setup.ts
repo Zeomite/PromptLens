@@ -17,7 +17,7 @@ beforeEach(async (context) => {
   await runMigrations()
   await db.query(`
     TRUNCATE eval_results, eval_runs, test_cases, test_sets,
-             prompt_versions, prompts RESTART IDENTITY CASCADE
+             prompt_versions, prompts, sessions, users RESTART IDENTITY CASCADE
   `)
 })
 

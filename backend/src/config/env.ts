@@ -22,6 +22,12 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: optionalApiKey,
   GEMINI_API_KEY: optionalApiKey,
   GROQ_API_KEY: optionalApiKey,
+  GOOGLE_OAUTH_CLIENT_ID: optionalApiKey,
+  GOOGLE_OAUTH_CLIENT_SECRET: optionalApiKey,
+  GOOGLE_OAUTH_REDIRECT_URI: optionalApiKey,
+  SESSION_COOKIE_NAME: z.string().min(1).default('promptlens_session'),
+  SESSION_SECRET: z.string().min(32).default('promptlens-dev-session-secret-change-me'),
+  FRONTEND_URL: z.string().url().default('http://localhost:8080'),
   PORT: z.coerce.number().default(3001),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 })

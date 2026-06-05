@@ -1,7 +1,26 @@
 export interface PromptRow {
   id: string
+  user_id: string
   name: string
   description: string | null
+  created_at: Date
+}
+
+export interface UserRow {
+  id: string
+  google_sub: string
+  email: string
+  name: string | null
+  avatar_url: string | null
+  created_at: Date
+  updated_at: Date
+}
+
+export interface SessionRow {
+  id: string
+  user_id: string
+  token_hash: string
+  expires_at: Date
   created_at: Date
 }
 
@@ -25,6 +44,7 @@ export interface PromptVersionRow {
 
 export interface TestSetRow {
   id: string
+  user_id: string
   name: string
   description: string | null
   created_at: Date
@@ -42,6 +62,7 @@ export type EvalRunStatus = 'pending' | 'running' | 'completed' | 'failed'
 
 export interface EvalRunRow {
   id: string
+  user_id: string
   prompt_version_id: string
   test_set_id: string
   judge_provider: string

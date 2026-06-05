@@ -1,5 +1,6 @@
 import { createTwoFilesPatch } from 'diff'
 import type { FastifyInstance } from 'fastify'
+import { requireUser } from '../auth/request.js'
 import { db } from '../db/index.js'
 import { llmRegistry } from '../llm/registry.js'
 import {
@@ -26,6 +27,9 @@ export function versionRoutes(app: FastifyInstance): void {
   app.post<{ Params: UuidParams; Body: CreateVersionBody }>(
     '/prompts/:id/versions',
     async (req, reply) => {
+      const user = await requireUser(req, reply)
+      if (!user) return
+
       const params = UuidParamSchema.safeParse(req.params)
       const body = CreateVersionSchema.safeParse(req.body)
 
@@ -41,9 +45,10 @@ export function versionRoutes(app: FastifyInstance): void {
         return reply.status(400).send({ error: 'Unsupported provider/model combination' })
       }
 
-      const prompt = await db.queryOne<PromptRow>('SELECT * FROM prompts WHERE id = $1', [
-        params.data.id,
-      ])
+      const prompt = await db.queryOne<PromptRow>(
+        'SELECT * FROM prompts WHERE id = $1 AND user_id = $2',
+        [params.data.id, user.id],
+      )
       if (!prompt) {
         return reply.status(404).send({ error: 'Prompt not found' })
       }
@@ -84,9 +89,20 @@ export function versionRoutes(app: FastifyInstance): void {
   )
 
   app.get<{ Params: UuidParams }>('/prompts/:id/versions', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const params = UuidParamSchema.safeParse(req.params)
     if (!params.success) {
       return reply.status(400).send({ error: params.error.flatten() })
+    }
+
+    const prompt = await db.queryOne<PromptRow>(
+      'SELECT * FROM prompts WHERE id = $1 AND user_id = $2',
+      [params.data.id, user.id],
+    )
+    if (!prompt) {
+      return reply.status(404).send({ error: 'Prompt not found' })
     }
 
     const rows = await db.query<VersionScoreRow>(
@@ -110,6 +126,9 @@ export function versionRoutes(app: FastifyInstance): void {
   app.get<{ Params: UuidParams; Querystring: CompareVersionsQuery }>(
     '/prompts/:id/versions/compare',
     async (req, reply) => {
+      const user = await requireUser(req, reply)
+      if (!user) return
+
       const params = UuidParamSchema.safeParse(req.params)
       const query = CompareVersionsSchema.safeParse(req.query)
 
@@ -119,6 +138,14 @@ export function versionRoutes(app: FastifyInstance): void {
 
       if (!query.success) {
         return reply.status(400).send({ error: query.error.flatten() })
+      }
+
+      const prompt = await db.queryOne<PromptRow>(
+        'SELECT * FROM prompts WHERE id = $1 AND user_id = $2',
+        [params.data.id, user.id],
+      )
+      if (!prompt) {
+        return reply.status(404).send({ error: 'Prompt not found' })
       }
 
       const versions = await db.query<PromptVersionRow>(

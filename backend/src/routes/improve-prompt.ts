@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { requireUser } from '../auth/request.js'
 import { db } from '../db/index.js'
 import { llmRegistry } from '../llm/registry.js'
 import {
@@ -10,10 +11,14 @@ import {
 import { ImprovePromptSchema, type ImprovePromptBody } from '../types/api.types.js'
 import type { TestCaseRow, TestSetRow } from '../types/db.types.js'
 
-async function buildImproverInput(body: ImprovePromptBody): Promise<PromptImproverInput> {
-  const testSet = await db.queryOne<TestSetRow>('SELECT * FROM test_sets WHERE id = $1', [
-    body.test_set_id,
-  ])
+async function buildImproverInput(
+  body: ImprovePromptBody,
+  userId: string,
+): Promise<PromptImproverInput> {
+  const testSet = await db.queryOne<TestSetRow>(
+    'SELECT * FROM test_sets WHERE id = $1 AND user_id = $2',
+    [body.test_set_id, userId],
+  )
   if (!testSet) {
     throw new Error('TEST_SET_NOT_FOUND')
   }
@@ -38,13 +43,16 @@ async function buildImproverInput(body: ImprovePromptBody): Promise<PromptImprov
 
 export function improvePromptRoutes(app: FastifyInstance): void {
   app.post<{ Body: ImprovePromptBody }>('/improve-prompt', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const body = ImprovePromptSchema.safeParse(req.body)
     if (!body.success) {
       return reply.status(400).send({ error: body.error.flatten() })
     }
 
     try {
-      const improverInput = await buildImproverInput(body.data)
+      const improverInput = await buildImproverInput(body.data, user.id)
       return await improvePrompt(improverInput, (params) => llmRegistry.complete(params))
     } catch (error) {
       if (error instanceof Error && error.message === 'TEST_SET_NOT_FOUND') {
@@ -71,6 +79,9 @@ export function improvePromptRoutes(app: FastifyInstance): void {
   })
 
   app.post<{ Body: ImprovePromptBody }>('/improve-prompt/stream', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const body = ImprovePromptSchema.safeParse(req.body)
     if (!body.success) {
       return reply.status(400).send({ error: body.error.flatten() })
@@ -96,7 +107,7 @@ export function improvePromptRoutes(app: FastifyInstance): void {
     }
 
     try {
-      const improverInput = await buildImproverInput(body.data)
+      const improverInput = await buildImproverInput(body.data, user.id)
       const result = await improvePrompt(
         improverInput,
         (params) => llmRegistry.complete(params),

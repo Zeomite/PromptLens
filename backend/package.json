@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
+    "start:worker": "node dist/src/workers/eval.worker.js",
     "worker": "tsx src/workers/eval.worker.ts",
     "migrate": "tsx src/db/migrate.ts",
     "test": "vitest run",
@@ -24,6 +25,7 @@
     "diff": "^7.0.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1",
+    "google-auth-library": "10.7.0",
     "ioredis": "^5.4.2",
     "openai": "^4.77.0",
     "pg": "^8.13.1",

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { requireUser } from '../auth/request.js'
 import { db } from '../db/index.js'
 import {
   CaseParamsSchema,
@@ -14,26 +15,38 @@ import type { TestCaseRow, TestSetRow } from '../types/db.types.js'
 
 export function testSetRoutes(app: FastifyInstance): void {
   app.post<{ Body: CreateTestSetBody }>('/test-sets', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const body = CreateTestSetSchema.safeParse(req.body)
     if (!body.success) {
       return reply.status(400).send({ error: body.error.flatten() })
     }
 
     const testSet = await db.queryOne<TestSetRow>(
-      'INSERT INTO test_sets (name, description) VALUES ($1, $2) RETURNING *',
-      [body.data.name, body.data.description ?? null],
+      'INSERT INTO test_sets (user_id, name, description) VALUES ($1, $2, $3) RETURNING *',
+      [user.id, body.data.name, body.data.description ?? null],
     )
 
     return reply.status(201).send(testSet)
   })
 
-  app.get('/test-sets', async () => {
-    return db.query<TestSetRow>('SELECT * FROM test_sets ORDER BY created_at DESC')
+  app.get('/test-sets', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
+    return db.query<TestSetRow>(
+      'SELECT * FROM test_sets WHERE user_id = $1 ORDER BY created_at DESC',
+      [user.id],
+    )
   })
 
   app.post<{ Params: UuidParams; Body: CreateTestCaseBody }>(
     '/test-sets/:id/cases',
     async (req, reply) => {
+      const user = await requireUser(req, reply)
+      if (!user) return
+
       const params = UuidParamSchema.safeParse(req.params)
       const body = CreateTestCaseSchema.safeParse(req.body)
 
@@ -45,9 +58,10 @@ export function testSetRoutes(app: FastifyInstance): void {
         return reply.status(400).send({ error: body.error.flatten() })
       }
 
-      const testSet = await db.queryOne<TestSetRow>('SELECT * FROM test_sets WHERE id = $1', [
-        params.data.id,
-      ])
+      const testSet = await db.queryOne<TestSetRow>(
+        'SELECT * FROM test_sets WHERE id = $1 AND user_id = $2',
+        [params.data.id, user.id],
+      )
       if (!testSet) {
         return reply.status(404).send({ error: 'Test set not found' })
       }
@@ -62,9 +76,20 @@ export function testSetRoutes(app: FastifyInstance): void {
   )
 
   app.get<{ Params: UuidParams }>('/test-sets/:id/cases', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const params = UuidParamSchema.safeParse(req.params)
     if (!params.success) {
       return reply.status(400).send({ error: params.error.flatten() })
+    }
+
+    const testSet = await db.queryOne<TestSetRow>(
+      'SELECT * FROM test_sets WHERE id = $1 AND user_id = $2',
+      [params.data.id, user.id],
+    )
+    if (!testSet) {
+      return reply.status(404).send({ error: 'Test set not found' })
     }
 
     return db.query<TestCaseRow>(
@@ -74,9 +99,20 @@ export function testSetRoutes(app: FastifyInstance): void {
   })
 
   app.delete<{ Params: CaseParams }>('/test-sets/:id/cases/:caseId', async (req, reply) => {
+    const user = await requireUser(req, reply)
+    if (!user) return
+
     const params = CaseParamsSchema.safeParse(req.params)
     if (!params.success) {
       return reply.status(400).send({ error: params.error.flatten() })
+    }
+
+    const testSet = await db.queryOne<TestSetRow>(
+      'SELECT * FROM test_sets WHERE id = $1 AND user_id = $2',
+      [params.data.id, user.id],
+    )
+    if (!testSet) {
+      return reply.status(404).send({ error: 'Test set not found' })
     }
 
     const deleted = await db.queryOne<TestCaseRow>(

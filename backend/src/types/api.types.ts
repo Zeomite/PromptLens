@@ -77,3 +77,10 @@ export type CompareVersionsQuery = z.infer<typeof CompareVersionsSchema>
 export interface ErrorResponse {
   error: unknown
 }
+
+export interface AuthUserResponse {
+  id: string
+  email: string
+  name: string | null
+  avatar_url: string | null
+}

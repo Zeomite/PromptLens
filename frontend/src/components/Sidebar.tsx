@@ -1,30 +1,43 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, FileText, FlaskConical, Gauge, Sparkles } from "lucide-react";
+import { LayoutDashboard, FileText, FlaskConical, Gauge, LogOut, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
+import type { AuthUser } from "@/types/api.types";
 
 const items = [
-  { label: "Dashboard", to: "/", icon: LayoutDashboard, match: (p: string) => p === "/" },
+  { label: "Dashboard", to: "/", icon: LayoutDashboard, match: (p: string): boolean => p === "/" },
   {
     label: "Prompts",
     to: "/prompts",
     icon: FileText,
-    match: (p: string) => p.startsWith("/prompts"),
+    match: (p: string): boolean => p.startsWith("/prompts"),
   },
   {
     label: "Test Sets",
     to: "/test-sets",
     icon: FlaskConical,
-    match: (p: string) => p.startsWith("/test-sets"),
+    match: (p: string): boolean => p.startsWith("/test-sets"),
   },
-  { label: "Evaluations", to: "/evals", icon: Gauge, match: (p: string) => p.startsWith("/evals") },
+  {
+    label: "Evaluations",
+    to: "/evals",
+    icon: Gauge,
+    match: (p: string): boolean => p.startsWith("/evals"),
+  },
   {
     label: "Prompt Optimizer",
     to: "/improve",
     icon: Sparkles,
-    match: (p: string) => p.startsWith("/improve"),
+    match: (p: string): boolean => p.startsWith("/improve"),
   },
 ] as const;
 
-export function Sidebar() {
+export function Sidebar({
+  user,
+  onLogout,
+}: {
+  user: AuthUser;
+  onLogout: () => void | Promise<void>;
+}): ReactNode {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
@@ -63,13 +76,26 @@ export function Sidebar() {
 
       <div className="p-4 border-t border-base-800">
         <div className="flex items-center gap-3">
-          <div className="size-8 rounded-full bg-base-700 flex items-center justify-center text-[10px] font-bold text-white">
-            PL
+          <div className="size-8 rounded-full bg-base-700 flex items-center justify-center text-[10px] font-bold text-white overflow-hidden">
+            {user.avatar_url ? (
+              <img src={user.avatar_url} alt="" className="size-full object-cover" />
+            ) : (
+              (user.name ?? user.email).slice(0, 2).toUpperCase()
+            )}
           </div>
-          <div className="text-xs">
-            <p className="text-white font-medium leading-tight">Dev Instance</p>
-            <p className="text-zinc-500 font-mono leading-tight">v1.0.0</p>
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="truncate text-white font-medium leading-tight">
+              {user.name ?? user.email}
+            </p>
+            <p className="truncate text-zinc-500 font-mono leading-tight">{user.email}</p>
           </div>
+          <button
+            className="size-8 rounded-md border border-base-700 text-zinc-400 hover:bg-base-800 hover:text-white flex items-center justify-center"
+            onClick={() => void onLogout()}
+            title="Sign out"
+          >
+            <LogOut className="size-4" />
+          </button>
         </div>
       </div>
     </aside>

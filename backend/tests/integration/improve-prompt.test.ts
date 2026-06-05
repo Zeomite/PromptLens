@@ -2,12 +2,14 @@ import { describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.js'
 import { db } from '../../src/db/index.js'
 import type { TestSetRow } from '../../src/types/db.types.js'
+import { createTestUser, injectAs } from '../helpers/auth.js'
 
 describe('improve prompt routes', () => {
   test('POST /improve-prompt requires an existing test set', async () => {
     const app = await buildApp()
+    const user = await createTestUser('improve-missing@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/improve-prompt',
       payload: {
@@ -29,9 +31,10 @@ describe('improve prompt routes', () => {
   })
 
   test('POST /improve-prompt rejects empty test sets before calling LLMs', async () => {
+    const user = await createTestUser('improve-empty@example.com')
     const testSet = await db.queryOne<TestSetRow>(
-      'INSERT INTO test_sets (name, description) VALUES ($1, $2) RETURNING *',
-      ['Empty set', null],
+      'INSERT INTO test_sets (user_id, name, description) VALUES ($1, $2, $3) RETURNING *',
+      [user.id, 'Empty set', null],
     )
     if (!testSet) {
       throw new Error('Failed to create test set fixture')
@@ -39,7 +42,7 @@ describe('improve prompt routes', () => {
 
     const app = await buildApp()
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/improve-prompt',
       payload: {

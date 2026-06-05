@@ -1,5 +1,6 @@
 import { apiFetch } from "./client";
 import type {
+  AuthUser,
   CompareVersionsResponse,
   EvalResult,
   EvalRun,
@@ -37,6 +38,7 @@ async function improvePromptStream(
 ): Promise<ImprovePromptResponse> {
   const response = await fetch(`${BASE_URL}/improve-prompt/stream`, {
     method: "POST",
+    credentials: "include",
     headers: {
       Accept: "application/x-ndjson",
       "Content-Type": "application/json",
@@ -57,10 +59,14 @@ async function improvePromptStream(
   const decoder = new TextDecoder();
   let buffer = "";
   let result: ImprovePromptResponse | null = null;
+  let doneReading = false;
 
-  while (true) {
+  while (!doneReading) {
     const { value, done } = await reader.read();
-    if (done) break;
+    if (done) {
+      doneReading = true;
+      continue;
+    }
 
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
@@ -99,21 +105,31 @@ async function improvePromptStream(
 }
 
 export const api = {
-  health: () => apiFetch<{ status: string; timestamp: string }>("/health"),
+  health: (): Promise<{ status: string; timestamp: string }> =>
+    apiFetch<{ status: string; timestamp: string }>("/health"),
+
+  // Auth
+  me: (): Promise<AuthUser> => apiFetch<AuthUser>("/auth/me"),
+  logout: (): Promise<void> => apiFetch<void>("/auth/logout", { method: "POST" }),
+  googleLoginUrl: (): string => `${BASE_URL}/auth/google/start`,
 
   // Providers
-  listProviders: () => apiFetch<Provider[]>("/providers"),
+  listProviders: (): Promise<Provider[]> => apiFetch<Provider[]>("/providers"),
 
   // Prompts
-  listPrompts: () => apiFetch<Prompt[]>("/prompts"),
-  getPrompt: (id: string) => apiFetch<PromptWithVersions>(`/prompts/${id}`),
-  createPrompt: (body: { name: string; description?: string }) =>
+  listPrompts: (): Promise<Prompt[]> => apiFetch<Prompt[]>("/prompts"),
+  getPrompt: (id: string): Promise<PromptWithVersions> =>
+    apiFetch<PromptWithVersions>(`/prompts/${id}`),
+  createPrompt: (body: { name: string; description?: string }): Promise<Prompt> =>
     apiFetch<Prompt>("/prompts", { method: "POST", json: body }),
-  updatePrompt: (id: string, body: { name?: string; description?: string | null }) =>
-    apiFetch<Prompt>(`/prompts/${id}`, { method: "PATCH", json: body }),
+  updatePrompt: (
+    id: string,
+    body: { name?: string; description?: string | null },
+  ): Promise<Prompt> => apiFetch<Prompt>(`/prompts/${id}`, { method: "PATCH", json: body }),
 
   // Versions
-  listVersions: (promptId: string) => apiFetch<PromptVersion[]>(`/prompts/${promptId}/versions`),
+  listVersions: (promptId: string): Promise<PromptVersion[]> =>
+    apiFetch<PromptVersion[]>(`/prompts/${promptId}/versions`),
   createVersion: (
     promptId: string,
     body: {
@@ -123,27 +139,31 @@ export const api = {
       model: string;
       diff_note?: string;
     },
-  ) =>
+  ): Promise<PromptVersion> =>
     apiFetch<PromptVersion>(`/prompts/${promptId}/versions`, {
       method: "POST",
       json: body,
     }),
-  compareVersions: (promptId: string, v1: number, v2: number) =>
+  compareVersions: (promptId: string, v1: number, v2: number): Promise<CompareVersionsResponse> =>
     apiFetch<CompareVersionsResponse>(`/prompts/${promptId}/versions/compare?v1=${v1}&v2=${v2}`),
 
   // Test Sets
-  listTestSets: () => apiFetch<TestSet[]>("/test-sets"),
-  createTestSet: (body: { name: string; description?: string }) =>
+  listTestSets: (): Promise<TestSet[]> => apiFetch<TestSet[]>("/test-sets"),
+  createTestSet: (body: { name: string; description?: string }): Promise<TestSet> =>
     apiFetch<TestSet>("/test-sets", { method: "POST", json: body }),
 
   // Test Cases
-  listTestCases: (testSetId: string) => apiFetch<TestCase[]>(`/test-sets/${testSetId}/cases`),
-  createTestCase: (testSetId: string, body: { input: string; expected_output: string }) =>
+  listTestCases: (testSetId: string): Promise<TestCase[]> =>
+    apiFetch<TestCase[]>(`/test-sets/${testSetId}/cases`),
+  createTestCase: (
+    testSetId: string,
+    body: { input: string; expected_output: string },
+  ): Promise<TestCase> =>
     apiFetch<TestCase>(`/test-sets/${testSetId}/cases`, {
       method: "POST",
       json: body,
     }),
-  deleteTestCase: (testSetId: string, caseId: string) =>
+  deleteTestCase: (testSetId: string, caseId: string): Promise<void> =>
     apiFetch<void>(`/test-sets/${testSetId}/cases/${caseId}`, {
       method: "DELETE",
     }),
@@ -154,12 +174,14 @@ export const api = {
     test_set_id: string;
     judge_provider: string;
     judge_model: string;
-  }) => apiFetch<EvalRun>("/evals", { method: "POST", json: body }),
-  getEval: (id: string) => apiFetch<EvalRunWithSummary>(`/evals/${id}`),
-  getEvalResults: (id: string) => apiFetch<EvalResult[]>(`/evals/${id}/results`),
+  }): Promise<EvalRun> => apiFetch<EvalRun>("/evals", { method: "POST", json: body }),
+  getEval: (id: string): Promise<EvalRunWithSummary> =>
+    apiFetch<EvalRunWithSummary>(`/evals/${id}`),
+  getEvalResults: (id: string): Promise<EvalResult[]> =>
+    apiFetch<EvalResult[]>(`/evals/${id}/results`),
 
   // Improve
-  improvePrompt: (body: ImprovePromptBody) =>
+  improvePrompt: (body: ImprovePromptBody): Promise<ImprovePromptResponse> =>
     apiFetch<ImprovePromptResponse>("/improve-prompt", {
       method: "POST",
       json: body,

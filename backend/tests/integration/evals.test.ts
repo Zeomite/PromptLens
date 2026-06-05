@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.js'
 import { db } from '../../src/db/index.js'
-import type { PromptRow, PromptVersionRow, TestSetRow } from '../../src/types/db.types.js'
+import type { PromptRow, PromptVersionRow, TestSetRow, UserRow } from '../../src/types/db.types.js'
+import { createTestUser, injectAs } from '../helpers/auth.js'
 
-async function createEvalFixtures(): Promise<{
+async function createEvalFixtures(user: UserRow): Promise<{
   prompt: PromptRow
   version: PromptVersionRow
   testSet: TestSetRow
 }> {
   const prompt = await db.queryOne<PromptRow>(
-    'INSERT INTO prompts (name, description) VALUES ($1, $2) RETURNING *',
-    ['Classifier', null],
+    'INSERT INTO prompts (user_id, name, description) VALUES ($1, $2, $3) RETURNING *',
+    [user.id, 'Classifier', null],
   )
   if (!prompt) {
     throw new Error('Failed to create prompt fixture')
@@ -28,8 +29,8 @@ async function createEvalFixtures(): Promise<{
   }
 
   const testSet = await db.queryOne<TestSetRow>(
-    'INSERT INTO test_sets (name, description) VALUES ($1, $2) RETURNING *',
-    ['Classification cases', null],
+    'INSERT INTO test_sets (user_id, name, description) VALUES ($1, $2, $3) RETURNING *',
+    [user.id, 'Classification cases', null],
   )
   if (!testSet) {
     throw new Error('Failed to create test set fixture')
@@ -40,10 +41,11 @@ async function createEvalFixtures(): Promise<{
 
 describe('eval routes', () => {
   test('POST /evals with valid body returns 201 and pending status', async () => {
-    const { version, testSet } = await createEvalFixtures()
+    const user = await createTestUser('eval-create@example.com')
+    const { version, testSet } = await createEvalFixtures(user)
     const app = await buildApp()
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/evals',
       payload: {
@@ -66,8 +68,9 @@ describe('eval routes', () => {
 
   test('POST /evals with non-uuid prompt_version_id returns 400', async () => {
     const app = await buildApp()
+    const user = await createTestUser('eval-validation@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/evals',
       payload: {
@@ -84,12 +87,13 @@ describe('eval routes', () => {
   })
 
   test('GET /evals/:id returns status and aggregate scores', async () => {
-    const { version, testSet } = await createEvalFixtures()
+    const user = await createTestUser('eval-status@example.com')
+    const { version, testSet } = await createEvalFixtures(user)
     const evalRun = await db.queryOne<{ id: string }>(
-      `INSERT INTO eval_runs (prompt_version_id, test_set_id, judge_provider, judge_model)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO eval_runs (user_id, prompt_version_id, test_set_id, judge_provider, judge_model)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-      [version.id, testSet.id, 'openai', 'gpt-4o-mini'],
+      [user.id, version.id, testSet.id, 'openai', 'gpt-4o-mini'],
     )
     if (!evalRun) {
       throw new Error('Failed to create eval run fixture')
@@ -97,7 +101,7 @@ describe('eval routes', () => {
 
     const app = await buildApp()
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'GET',
       url: `/evals/${evalRun.id}`,
     })

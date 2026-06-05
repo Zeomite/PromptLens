@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.js'
+import { createTestUser, injectAs } from '../helpers/auth.js'
 
 describe('prompt routes', () => {
   test('POST /prompts with valid body returns 201 and prompt row', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-create@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/prompts',
       payload: {
@@ -25,8 +27,9 @@ describe('prompt routes', () => {
 
   test('POST /prompts missing name returns 400 validation error', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-validation@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'POST',
       url: '/prompts',
       payload: {
@@ -42,8 +45,9 @@ describe('prompt routes', () => {
 
   test('GET /prompts returns 200 and an array', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-list@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'GET',
       url: '/prompts',
     })
@@ -56,21 +60,24 @@ describe('prompt routes', () => {
 
   test('GET /prompts includes latest version provider metadata for filtering', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-metadata@example.com')
 
-    const firstPrompt = await app.inject({
+    const firstPrompt = await injectAs(app, user, {
       method: 'POST',
       url: '/prompts',
       payload: { name: 'Classifier', description: 'Classifies tickets' },
     })
-    const secondPrompt = await app.inject({
+    const secondPrompt = await injectAs(app, user, {
       method: 'POST',
       url: '/prompts',
       payload: { name: 'Summarizer', description: 'Summarizes tickets' },
     })
+    const firstPromptBody = firstPrompt.json<{ id: string }>()
+    const secondPromptBody = secondPrompt.json<{ id: string }>()
 
-    await app.inject({
+    await injectAs(app, user, {
       method: 'POST',
-      url: `/prompts/${firstPrompt.json().id}/versions`,
+      url: `/prompts/${firstPromptBody.id}/versions`,
       payload: {
         system_prompt: 'Classify tickets.',
         user_prompt_template: 'Ticket: {{input}}',
@@ -78,9 +85,9 @@ describe('prompt routes', () => {
         model: 'gpt-4o-mini',
       },
     })
-    await app.inject({
+    await injectAs(app, user, {
       method: 'POST',
-      url: `/prompts/${firstPrompt.json().id}/versions`,
+      url: `/prompts/${firstPromptBody.id}/versions`,
       payload: {
         system_prompt: 'Classify tickets with stricter labels.',
         user_prompt_template: 'Ticket: {{input}}',
@@ -88,9 +95,9 @@ describe('prompt routes', () => {
         model: 'llama-3.1-8b-instant',
       },
     })
-    await app.inject({
+    await injectAs(app, user, {
       method: 'POST',
-      url: `/prompts/${secondPrompt.json().id}/versions`,
+      url: `/prompts/${secondPromptBody.id}/versions`,
       payload: {
         system_prompt: 'Summarize tickets.',
         user_prompt_template: 'Ticket: {{input}}',
@@ -99,7 +106,7 @@ describe('prompt routes', () => {
       },
     })
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'GET',
       url: '/prompts',
     })
@@ -127,8 +134,9 @@ describe('prompt routes', () => {
 
   test('GET /prompts/:id unknown id returns 404', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-unknown@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'GET',
       url: '/prompts/00000000-0000-0000-0000-000000000000',
     })
@@ -140,8 +148,9 @@ describe('prompt routes', () => {
 
   test('PATCH /prompts/:id updates prompt metadata', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-update@example.com')
 
-    const created = await app.inject({
+    const created = await injectAs(app, user, {
       method: 'POST',
       url: '/prompts',
       payload: {
@@ -149,10 +158,11 @@ describe('prompt routes', () => {
         description: 'Old description',
       },
     })
+    const createdBody = created.json<{ id: string }>()
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'PATCH',
-      url: `/prompts/${created.json().id}`,
+      url: `/prompts/${createdBody.id}`,
       payload: {
         name: 'New name',
         description: 'New description',
@@ -163,7 +173,7 @@ describe('prompt routes', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({
-      id: created.json().id,
+      id: createdBody.id,
       name: 'New name',
       description: 'New description',
     })
@@ -171,8 +181,9 @@ describe('prompt routes', () => {
 
   test('PATCH /prompts/:id unknown id returns 404', async () => {
     const app = await buildApp()
+    const user = await createTestUser('prompt-patch-unknown@example.com')
 
-    const response = await app.inject({
+    const response = await injectAs(app, user, {
       method: 'PATCH',
       url: '/prompts/00000000-0000-0000-0000-000000000000',
       payload: {
