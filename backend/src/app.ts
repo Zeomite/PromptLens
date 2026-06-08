@@ -10,18 +10,11 @@ import { providerRoutes } from './routes/providers.js'
 import { testSetRoutes } from './routes/test-sets.js'
 import { versionRoutes } from './routes/versions.js'
 
-export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger: true,
-  })
+export interface BuildAppOptions {
+  apiPrefix?: string
+}
 
-  await app.register(cors, {
-    origin: true,
-    credentials: true,
-  })
-  await app.register(helmet)
-  await app.register(sensible)
-
+async function registerApiRoutes(app: FastifyInstance): Promise<void> {
   app.get('/health', () => {
     return { status: 'ok', timestamp: new Date().toISOString() }
   })
@@ -33,6 +26,25 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(evalRoutes)
   await app.register(improvePromptRoutes)
   await app.register(providerRoutes)
+}
+
+export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: true,
+  })
+
+  await app.register(cors, {
+    origin: true,
+    credentials: true,
+  })
+  await app.register(helmet)
+  await app.register(sensible)
+
+  if (options.apiPrefix) {
+    await app.register(registerApiRoutes, { prefix: options.apiPrefix })
+  } else {
+    await registerApiRoutes(app)
+  }
 
   return app
 }

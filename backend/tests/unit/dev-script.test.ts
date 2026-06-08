@@ -21,4 +21,12 @@ describe('workspace dev script', () => {
       'node dist/src/workers/eval.worker.js',
     )
   })
+
+  test('exposes a single-instance Render start command', async () => {
+    const backendPackageJson = JSON.parse(
+      await readFile(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
+    ) as { scripts?: Record<string, string> }
+
+    expect(backendPackageJson.scripts?.['start:render']).toBe('node dist/src/render-server.js')
+  })
 })

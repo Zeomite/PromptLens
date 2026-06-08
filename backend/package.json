@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/src/server.js",
     "start:worker": "node dist/src/workers/eval.worker.js",
+    "start:render": "node dist/src/render-server.js",
     "worker": "tsx src/workers/eval.worker.ts",
     "migrate": "tsx src/db/migrate.ts",
     "test": "vitest run",
